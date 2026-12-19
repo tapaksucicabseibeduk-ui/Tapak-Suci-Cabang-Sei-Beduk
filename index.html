@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIM Tapak Suci Cabang Sei Beduk — Realtime Cloud</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .ts-gradient { background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 60%, #991b1b 100%); }
+    .gold-border { border-color: #eab308; }
+    .nav-active { background: rgba(234, 179, 8, 0.18); color: #fde047; border-left: 3px solid #eab308; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- LOGIN / KONEKSI OVERLAY -->
+  <div id="loginScreen" class="fixed inset-0 z-50 ts-gradient flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 sm:p-8 border-t-4 border-amber-400">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-red-800 text-amber-400 flex items-center justify-center shadow-lg mb-3">
+          <i data-lucide="shield" class="w-9 h-9"></i>
+        </div>
+        <h1 class="text-xl font-extrabold text-slate-900">TAPAK SUCI SEI BEDUK</h1>
+        <p class="text-xs text-slate-500 mt-1">Sistem Manajemen Realtime • Google Sheets Cloud</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">URL Web App Google Apps Script</label>
+          <input id="inputApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+          <p class="text-[11px] text-slate-400 mt-1">Diisi sekali saja, otomatis tersimpan di perangkat ini.</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">PIN Admin / Pelatih</label>
+          <input id="inputPin" type="password" placeholder="Default: 1963" value="1963"
+            class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+        </div>
+
+        <button onclick="connectCloud()" id="btnConnect"
+          class="w-full py-3 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-sm shadow-lg transition flex items-center justify-center gap-2">
+          <i data-lucide="cloud" class="w-4 h-4"></i> Hubungkan ke Google Sheets
+        </button>
+
+        <div class="relative flex py-2 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-3 text-xs text-slate-400">atau coba dulu secara lokal</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <label class="w-full py-2.5 rounded-xl border-2 border-dashed border-slate-300 hover:border-amber-500 text-slate-600 hover:text-amber-700 font-semibold text-xs transition flex items-center justify-center gap-2 cursor-pointer">
+          <i data-lucide="upload" class="w-4 h-4"></i> Buka File JSON Lokal (Mode Preview)
+          <input type="file" accept=".json" class="hidden" onchange="openLocalJsonPreview(event)" />
+        </label>
+      </div>
+      <p id="loginError" class="text-xs text-red-600 font-semibold text-center mt-4 hidden"></p>
+    </div>
+  </div>
+
+  <!-- MAIN APP LAYOUT -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- SIDEBAR (Desktop) -->
+    <aside class="hidden lg:flex lg:flex-col w-64 ts-gradient text-white shrink-0 shadow-xl">
+      <div class="p-5 border-b border-white/10 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-red-900 flex items-center justify-center font-extrabold shadow">
+          TS
+        </div>
+        <div>
+          <div class="font-extrabold text-sm tracking-wide leading-tight">TAPAK SUCI</div>
+          <div class="text-[11px] text-amber-300 font-medium">Cabang Sei Beduk</div>
+        </div>
+      </div>
+
+      <nav class="flex-1 py-4 px-2 space-y-1 text-sm font-medium" id="desktopNav">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="switchTab('siswa')" data-tab="siswa" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="users" class="w-4 h-4"></i> Data Siswa
+        </button>
+        <button onclick="switchTab('pelatih')" data-tab="pelatih" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="award" class="w-4 h-4"></i> Data Pelatih
+        </button>
+        <button onclick="switchTab('absensi')" data-tab="absensi" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="calendar-check" class="w-4 h-4"></i> Absensi
+        </button>
+        <button onclick="switchTab('nilai')" data-tab="nilai" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i> Nilai &amp; UKT
+        </button>
+        <button onclick="switchTab('keuangan')" data-tab="keuangan" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="wallet" class="w-4 h-4"></i> Keuangan
+        </button>
+        <button onclick="switchTab('jadwal')" data-tab="jadwal" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i> Jadwal &amp; Event
+        </button>
+        <button onclick="switchTab('pengaturan')" data-tab="pengaturan" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg hover:bg-white/10 transition text-left">
+          <i data-lucide="settings" class="w-4 h-4"></i> Pengaturan &amp; JSON
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-white/10 text-xs text-red-100 space-y-2">
+        <div id="syncBadgeSidebar" class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Realtime Aktif</span>
+        </div>
+        <button onclick="logout()" class="w-full py-2 rounded-lg bg-black/25 hover:bg-black/40 text-amber-200 font-semibold transition flex items-center justify-center gap-1.5">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+      <!-- TOP BAR -->
+      <header class="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="lg:hidden w-8 h-8 rounded-lg ts-gradient text-amber-400 flex items-center justify-center font-extrabold text-xs">TS</div>
+          <div>
+            <h2 id="pageTitle" class="font-extrabold text-slate-900 text-base sm:text-lg leading-tight">Dashboard</h2>
+            <p id="syncStatusText" class="text-[11px] text-slate-500">Menunggu sinkronisasi...</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="syncNow(true)" id="btnSyncNow"
+            class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Sinkronkan</span>
+          </button>
+          <button onclick="switchTab('pengaturan')" class="lg:hidden p-2 rounded-lg bg-slate-100 text-slate-700">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- CONTENT CONTAINER -->
+      <main id="mainContent" class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto"></main>
+    </div>
+
+    <!-- BOTTOM NAV (Mobile) -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 grid grid-cols-5 text-[10px] font-bold text-slate-500">
+      <button onclick="switchTab('dashboard')" data-mtab="dashboard" class="mnav-btn py-2 flex flex-col items-center gap-1">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Home
+      </button>
+      <button onclick="switchTab('siswa')" data-mtab="siswa" class="mnav-btn py-2 flex flex-col items-center gap-1">
+        <i data-lucide="users" class="w-4 h-4"></i> Siswa
+      </button>
+      <button onclick="switchTab('absensi')" data-mtab="absensi" class="mnav-btn py-2 flex flex-col items-center gap-1">
+        <i data-lucide="calendar-check" class="w-4 h-4"></i> Absen
+      </button>
+      <button onclick="switchTab('keuangan')" data-mtab="keuangan" class="mnav-btn py-2 flex flex-col items-center gap-1">
+        <i data-lucide="wallet" class="w-4 h-4"></i> Kas
+      </button>
+      <button onclick="switchTab('nilai')" data-mtab="nilai" class="mnav-btn py-2 flex flex-col items-center gap-1">
+        <i data-lucide="clipboard-list" class="w-4 h-4"></i> Nilai
+      </button>
+    </nav>
+  </div>
+
+  <!-- GENERIC MODAL -->
+  <div id="modalBackdrop" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="modalTitle" class="font-extrabold text-slate-800">Modal</h3>
+        <button onclick="closeModal()" class="p-1 rounded-lg hover:bg-slate-200 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-4 right-4 z-[60] hidden px-4 py-3 rounded-xl shadow-xl text-xs font-bold text-white bg-slate-900 transition"></div>
+
+<script>
+// =========================================================================
+// KONFIGURASI DEFAULT (OPSIONAL: Isi URL Apps Script di sini setelah deploy
+// agar semua perangkat yang buka GitHub Pages langsung terisi URL-nya!)
+// =========================================================================
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbykDadUlCjsx5y9UMuwSI30E9pkmVveYWGrEQuTHiFh-uVRqZ8ltn0qbYkqT3oDxaLdxw/exec";
+const SYNC_INTERVAL_MS = 15000; // Cek update setiap 15 detik
+
+let state = {
+  apiUrl: localStorage.getItem("ts_api_url") || DEFAULT_API_URL,
+  pin: localStorage.getItem("ts_pin") || "",
+  isLocalPreview: false,
+  activeTab: "dashboard",
+  lastVersion: 0,
+  syncTimer: null,
+  db: {
+    version: 1,
+    lastUpdated: "",
+    lastUpdatedBy: "",
+    siswa: [],
+    pelatih: [],
+    absensi: [],
+    nilai: [],
+    iuran: [],
+    pengeluaran: [],
+    events: [],
+    jadwal: [],
+    auditLogs: []
+  }
+};
+
+// Inisialisasi awal
+window.addEventListener("DOMContentLoaded", () => {
+  lucide.createIcons();
+  if (state.apiUrl) {
+    document.getElementById("inputApiUrl").value = state.apiUrl;
+  }
+  if (state.apiUrl && state.pin) {
+    document.getElementById("inputPin").value = state.pin;
+    connectCloud(true);
+  }
+});
+
+// =========================================================================
+// HELPER UI & FORMATTER
+// =========================================================================
+function showToast(msg, type = "info") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "fixed top-4 right-4 z-[60] px-4 py-3 rounded-xl shadow-xl text-xs font-bold text-white " +
+    (type === "error" ? "bg-red-600" : type === "success" ? "bg-emerald-600" : "bg-slate-900");
+  el.classList.remove("hidden");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add("hidden"), 3200);
+}
+
+function formatRupiah(num) {
+  return "Rp " + Number(num || 0).toLocaleString("id-ID");
+}
+
+function escapeHtml(str) {
+  return String(str ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+function formatWaLink(phone) {
+  if (!phone) return "#";
+  let clean = String(phone).replace(/[^0-9]/g, "");
+  if (clean.startsWith("0")) clean = "62" + clean.slice(1);
+  else if (clean.startsWith("8")) clean = "62" + clean;
+  return "https://wa.me/" + clean;
+}
+
+function openModal(title, html) {
+  document.getElementById("modalTitle").textContent = title;
+  document.getElementById("modalBody").innerHTML = html;
+  const bd = document.getElementById("modalBackdrop");
+  bd.classList.remove("hidden");
+  bd.classList.add("flex");
+  lucide.createIcons();
+}
+
+function closeModal() {
+  const bd = document.getElementById("modalBackdrop");
+  bd.classList.add("hidden");
+  bd.classList.remove("flex");
+}
+
+// Kompres gambar sebelum simpan ke Google Sheets agar jauh di bawah batas 50.000 karakter/sel
+function compressImageFile(file, maxW = 260, quality = 0.68) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function compressBase64String(dataUrl, maxW = 260, quality = 0.65) {
+  return new Promise((resolve) => {
+    if (!dataUrl || !dataUrl.startsWith("data:image") || dataUrl.length < 35000) {
+      return resolve(dataUrl);
+    }
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => resolve("");
+    img.src = dataUrl;
+  });
+}
+
+// =========================================================================
+// KONEKSI CLOUD GOOGLE SHEETS & AUTO-SYNC REALTIME
+// =========================================================================
+async function apiGet(action) {
+  const url = `${state.apiUrl}?action=${encodeURIComponent(action)}&pin=${encodeURIComponent(state.pin)}&_t=${Date.now()}`;
+  const res = await fetch(url);
+  return await res.json();
+}
+
+async function apiPost(payload) {
+  if (state.isLocalPreview) {
+    return { ok: true, local: true };
+  }
+  const res = await fetch(state.apiUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({ pin: state.pin }, payload))
+  });
+  return await res.json();
+}
+
+async function connectCloud(silent = false) {
+  const url = document.getElementById("inputApiUrl").value.trim();
+  const pin = document.getElementById("inputPin").value.trim();
+  const errEl = document.getElementById("loginError");
+  const btn = document.getElementById("btnConnect");
+  errEl.classList.add("hidden");
+
+  if (!url || !url.includes("script.google.com")) {
+    errEl.textContent = "Masukkan URL Web App Google Apps Script yang valid (akhiran /exec).";
+    errEl.classList.remove("hidden");
+    return;
+  }
+  if (!pin) {
+    errEl.textContent = "Masukkan PIN Admin.";
+    errEl.classList.remove("hidden");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Menghubungkan...`;
+  lucide.createIcons();
+
+  try {
+    state.apiUrl = url;
+    state.pin = pin;
+    state.isLocalPreview = false;
+
+    const json = await apiGet("getAll");
+    if (!json.ok) throw new Error(json.error || "Gagal autentikasi");
+
+    localStorage.setItem("ts_api_url", url);
+    localStorage.setItem("ts_pin", pin);
+
+    state.db = Object.assign(state.db, json.data);
+    state.lastVersion = Number(json.data.version || 1);
+
+    enterApp();
+    startRealtimePolling();
+    if (!silent) showToast("Terhubung ke Google Sheets Cloud!", "success");
+  } catch (err) {
+    errEl.textContent = "Koneksi gagal: " + err.message + ". Pastikan deploy Web App akses 'Siapa saja'.";
+    errEl.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<i data-lucide="cloud" class="w-4 h-4"></i> Hubungkan ke Google Sheets`;
+    lucide.createIcons();
+  }
+}
+
+function openLocalJsonPreview(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      state.isLocalPreview = true;
+      state.db = Object.assign(state.db, parsed);
+      enterApp();
+      showToast("Mode Preview Lokal aktif (perubahan tidak tersimpan ke cloud).", "info");
+    } catch (err) {
+      showToast("File JSON tidak valid: " + err.message, "error");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function enterApp() {
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("appShell").classList.remove("hidden");
+  updateSyncHeader();
+  switchTab(state.activeTab || "dashboard");
+}
+
+function logout() {
+  clearInterval(state.syncTimer);
+  localStorage.removeItem("ts_pin");
+  state.pin = "";
+  state.isLocalPreview = false;
+  document.getElementById("appShell").classList.add("hidden");
+  document.getElementById("loginScreen").classList.remove("hidden");
+}
+
+function startRealtimePolling() {
+  clearInterval(state.syncTimer);
+  state.syncTimer = setInterval(async () => {
+    if (state.isLocalPreview || document.hidden) return;
+    try {
+      const ping = await apiGet("ping");
+      if (ping.ok && ping.meta && Number(ping.meta.version) !== state.lastVersion) {
+        await syncNow(false);
+        showToast("Database diperbarui dari perangkat lain!", "success");
+      }
+    } catch (e) {}
+  }, SYNC_INTERVAL_MS);
+}
+
+async function syncNow(showMsg = true) {
+  if (state.isLocalPreview) {
+    showToast("Mode preview lokal — hubungkan ke Google Sheets di menu Pengaturan.", "info");
+    return;
+  }
+  const btn = document.getElementById("btnSyncNow");
+  btn.disabled = true;
+  try {
+    const json = await apiGet("getAll");
+    if (json.ok && json.data) {
+      state.db = Object.assign(state.db, json.data);
+      state.lastVersion = Number(json.data.version || 1);
+      updateSyncHeader();
+      renderCurrentTab();
+      if (showMsg) showToast("Data tersinkronisasi (v" + state.lastVersion + ")", "success");
+    }
+  } catch (e) {
+    if (showMsg) showToast("Gagal sinkronisasi: " + e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function updateSyncHeader() {
+  const el = document.getElementById("syncStatusText");
+  if (state.isLocalPreview) {
+    el.textContent = "Mode Preview Lokal (Offline)";
+    return;
+  }
+  const t = state.db.lastUpdated ? new Date(state.db.lastUpdated).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "-";
+  el.textContent = `Cloud Realtime • v${state.lastVersion} • Update ${t}`;
+}
+
+// =========================================================================
+// OPERASI CRUD CLOUD
+// =========================================================================
+async function saveRecord(collection, item) {
+  if (!item.id) item.id = collection.slice(0, 3) + "-" + Date.now();
+  const list = state.db[collection] || [];
+  const idx = list.findIndex(x => String(x.id) === String(item.id));
+  if (idx >= 0) list[idx] = item;
+  else list.unshift(item);
+  state.db[collection] = list;
+  renderCurrentTab();
+
+  if (!state.isLocalPreview) {
+    showToast("Menyimpan ke Google Sheets...", "info");
+    const res = await apiPost({ action: "upsert", collection, item });
+    if (res.ok) {
+      if (res.meta) state.lastVersion = Number(res.meta.version);
+      updateSyncHeader();
+      showToast("Tersimpan & tersinkronisasi!", "success");
+    } else {
+      showToast("Gagal simpan cloud: " + res.error, "error");
+    }
+  } else {
+    showToast("Tersimpan (Mode Lokal)", "success");
+  }
+}
+
+async function deleteRecord(collection, id) {
+  if (!confirm("Yakin ingin menghapus data ini?")) return;
+  state.db[collection] = (state.db[collection] || []).filter(x => String(x.id) !== String(id));
+  renderCurrentTab();
+
+  if (!state.isLocalPreview) {
+    const res = await apiPost({ action: "delete", collection, id });
+    if (res.ok) {
+      if (res.meta) state.lastVersion = Number(res.meta.version);
+      updateSyncHeader();
+      showToast("Data dihapus dari Google Sheets!", "success");
+    } else {
+      showToast("Gagal hapus: " + res.error, "error");
+    }
+  }
+}
+
+// =========================================================================
+// NAVIGASI TAB
+// =========================================================================
+const TAB_TITLES = {
+  dashboard: "Dashboard Cabang",
+  siswa: "Data Siswa",
+  pelatih: "Data Pelatih",
+  absensi: "Absensi Latihan",
+  nilai: "Nilai & Kelayakan UKT",
+  keuangan: "Keuangan & Kas Cabang",
+  jadwal: "Jadwal Latihan & Event",
+  pengaturan: "Pengaturan & Import/Export JSON"
+};
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.getElementById("pageTitle").textContent = TAB_TITLES[tab] || tab;
+
+  document.querySelectorAll(".nav-btn").forEach(b => {
+    b.classList.toggle("nav-active", b.dataset.tab === tab);
+  });
+  document.querySelectorAll(".mnav-btn").forEach(b => {
+    b.classList.toggle("text-red-700", b.dataset.mtab === tab);
+  });
+
+  renderCurrentTab();
+}
+
+function renderCurrentTab() {
+  const el = document.getElementById("mainContent");
+  switch (state.activeTab) {
+    case "dashboard": el.innerHTML = renderDashboard(); break;
+    case "siswa": el.innerHTML = renderSiswa(); break;
+    case "pelatih": el.innerHTML = renderPelatih(); break;
+    case "absensi": el.innerHTML = renderAbsensi(); break;
+    case "nilai": el.innerHTML = renderNilai(); break;
+    case "keuangan": el.innerHTML = renderKeuangan(); break;
+    case "jadwal": el.innerHTML = renderJadwal(); break;
+    case "pengaturan": el.innerHTML = renderPengaturan(); break;
+  }
+  lucide.createIcons();
+}
+
+// =========================================================================
+// 1. DASHBOARD
+// =========================================================================
+function renderDashboard() {
+  const siswa = state.db.siswa || [];
+  const aktif = siswa.filter(s => String(s.status).toLowerCase() === "aktif").length;
+  const pelatih = (state.db.pelatih || []).length;
+  const totalIuran = (state.db.iuran || []).reduce((a, b) => a + Number(b.nominal || 0), 0);
+  const totalKeluar = (state.db.pengeluaran || []).reduce((a, b) => a + Number(b.nominal || 0), 0);
+  const saldo = totalIuran - totalKeluar;
+  const absensi = state.db.absensi || [];
+
+  return `
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs font-bold text-slate-400 uppercase">Siswa Aktif</div>
+        <div class="text-2xl font-extrabold text-red-700 mt-1">${aktif} <span class="text-xs font-medium text-slate-400">/ ${siswa.length}</span></div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs font-bold text-slate-400 uppercase">Pelatih</div>
+        <div class="text-2xl font-extrabold text-slate-800 mt-1">${pelatih}</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs font-bold text-slate-400 uppercase">Log Absensi</div>
+        <div class="text-2xl font-extrabold text-amber-600 mt-1">${absensi.length}</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="text-xs font-bold text-slate-400 uppercase">Saldo Kas</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">${formatRupiah(saldo)}</div>
+      </div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="calendar-days" class="w-4 h-4 text-red-700"></i> Jadwal Latihan</h3>
+          <button onclick="switchTab('jadwal')" class="text-xs font-bold text-red-700 hover:underline">Lihat semua</button>
+        </div>
+        <div class="space-y-3">
+          ${(state.db.jadwal || []).map(j => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm text-slate-800">${escapeHtml(j.hari)} • ${escapeHtml(j.jamMulai)} - ${escapeHtml(j.jamSelesai)}</div>
+                <div class="text-xs text-slate-500">${escapeHtml(j.lokasi)} • ${escapeHtml(j.materiUtama)}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">${escapeHtml(j.pelatihPiket || 'Pelatih')}</span>
+            </div>
+          `).join("") || '<p class="text-xs text-slate-400">Belum ada jadwal.</p>'}
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="flag" class="w-4 h-4 text-red-700"></i> Agenda / Event Cabang</h3>
+          <button onclick="switchTab('jadwal')" class="text-xs font-bold text-red-700 hover:underline">Kelola</button>
+        </div>
+        <div class="space-y-3">
+          ${(state.db.events || []).slice(0, 4).map(ev => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="flex items-center justify-between">
+                <div class="font-bold text-sm text-slate-800">${escapeHtml(ev.judul)}</div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">${escapeHtml(ev.tanggal)}</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-1">${escapeHtml(ev.lokasi)} • ${escapeHtml(ev.waktu || '')}</div>
+            </div>
+          `).join("") || '<p class="text-xs text-slate-400">Belum ada event.</p>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// =========================================================================
+// 2. DATA SISWA
+// =========================================================================
+let siswaQuery = "";
+let siswaStatusFilter = "all";
+
+function renderSiswa() {
+  const list = (state.db.siswa || []).filter(s => {
+    const q = siswaQuery.toLowerCase();
+    const matchQ = !q || (s.namaLengkap || "").toLowerCase().includes(q) || (s.nis || "").toLowerCase().includes(q) || (s.namaOrtu || "").toLowerCase().includes(q);
+    const matchS = siswaStatusFilter === "all" || String(s.status).toLowerCase() === siswaStatusFilter;
+    return matchQ && matchS;
+  });
+
+  return `
+    <div class="flex flex-col sm:flex-row gap-3 mb-5 justify-between">
+      <div class="flex gap-2 flex-1">
+        <input type="text" value="${escapeHtml(siswaQuery)}" oninput="siswaQuery=this.value; renderCurrentTab()"
+          placeholder="Cari nama siswa, NIS, atau orang tua..."
+          class="flex-1 px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+        <select onchange="siswaStatusFilter=this.value; renderCurrentTab()" class="px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl">
+          <option value="all" ${siswaStatusFilter==='all'?'selected':''}>Semua</option>
+          <option value="aktif" ${siswaStatusFilter==='aktif'?'selected':''}>Aktif</option>
+          <option value="nonaktif" ${siswaStatusFilter==='nonaktif'?'selected':''}>Nonaktif</option>
+        </select>
+      </div>
+      <button onclick="openSiswaForm()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-bold flex items-center justify-center gap-2 shadow">
+        <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Siswa
+      </button>
+    </div>
+
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      ${list.map(s => `
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <img src="${escapeHtml(s.fotoUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(s.namaLengkap || 'TS') + '&background=991b1b&color=fde047')}"
+              class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 bg-slate-100" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${String(s.status).toLowerCase()==='aktif'?'bg-emerald-100 text-emerald-700':'bg-slate-200 text-slate-600'}">${escapeHtml(s.status || 'aktif')}</span>
+                <span class="text-[10px] font-mono text-slate-400">${escapeHtml(s.nis || '')}</span>
+              </div>
+              <div class="font-extrabold text-sm text-slate-900 truncate mt-1">${escapeHtml(s.namaLengkap)}</div>
+              <div class="text-xs text-amber-700 font-semibold truncate">${escapeHtml(s.tingkatSabuk || '-')}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">Ortu: ${escapeHtml(s.namaOrtu || '-')} • ${escapeHtml(s.umur || '-')} thn</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+            <a href="${formatWaLink(s.noHpOrtu)}" target="_blank" class="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WA Ortu
+            </a>
+            <div class="flex gap-1.5">
+              <button onclick="openSiswaForm('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Edit</button>
+              <button onclick="deleteRecord('siswa','${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-bold text-red-700">Hapus</button>
+            </div>
+          </div>
+        </div>
+      `).join("") || '<div class="col-span-full text-center py-12 text-slate-400 text-sm">Tidak ada data siswa.</div>'}
+    </div>
+  `;
+}
+
+function openSiswaForm(id = null) {
+  const s = id ? (state.db.siswa || []).find(x => x.id === id) : {};
+  const isEdit = Boolean(id);
+  openModal(isEdit ? "Edit Data Siswa" : "Tambah Siswa Baru", `
+    <form onsubmit="submitSiswaForm(event, '${id || ''}')" class="space-y-3 text-sm">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">NIS</label>
+          <input name="nis" value="${escapeHtml(s.nis || 'TS-2026-' + String((state.db.siswa||[]).length+1).padStart(3,'0'))}" required class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Status</label>
+          <select name="status" class="w-full mt-1 px-3 py-2 border rounded-xl">
+            <option value="aktif" ${s.status!=='nonaktif'?'selected':''}>Aktif</option>
+            <option value="nonaktif" ${s.status==='nonaktif'?'selected':''}>Nonaktif</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-600">Nama Lengkap</label>
+        <input name="namaLengkap" value="${escapeHtml(s.namaLengkap || '')}" required class="w-full mt-1 px-3 py-2 border rounded-xl" />
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">Panggilan</label>
+          <input name="namaPanggilan" value="${escapeHtml(s.namaPanggilan || '')}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">L / P</label>
+          <select name="jenisKelamin" class="w-full mt-1 px-3 py-2 border rounded-xl">
+            <option value="L" ${s.jenisKelamin==='L'?'selected':''}>L</option>
+            <option value="P" ${s.jenisKelamin==='P'?'selected':''}>P</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Tanggal Lahir</label>
+          <input type="date" name="tanggalLahir" value="${escapeHtml(s.tanggalLahir || '')}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">Tingkat Sabuk</label>
+          <input name="tingkatSabuk" value="${escapeHtml(s.tingkatSabuk || 'Siswa Dasar (Kuning Polos)')}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Unit Latihan</label>
+          <input name="unitLatihan" value="${escapeHtml(s.unitLatihan || 'Cabang Sei Beduk Batam')}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">Nama Orang Tua</label>
+          <input name="namaOrtu" value="${escapeHtml(s.namaOrtu || '')}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">No. HP / WA Ortu</label>
+          <input name="noHpOrtu" value="${escapeHtml(s.noHpOrtu || '')}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-600">Alamat</label>
+        <input name="alamat" value="${escapeHtml(s.alamat || '')}" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-600">Foto Siswa (otomatis dikompres ringan)</label>
+        <input type="file" id="siswaFotoInput" accept="image/*" class="w-full mt-1 text-xs" />
+        <input type="hidden" name="fotoUrl" value="${escapeHtml(s.fotoUrl || '')}" />
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold">Simpan Data Siswa</button>
+    </form>
+  `);
+}
+
+async function submitSiswaForm(ev, id) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const existing = id ? (state.db.siswa || []).find(x => x.id === id) : {};
+  const item = Object.assign({}, existing, Object.fromEntries(fd.entries()));
+
+  if (item.tanggalLahir) {
+    const diff = Date.now() - new Date(item.tanggalLahir).getTime();
+    item.umur = Math.max(0, Math.floor(diff / (365.25 * 24 * 3600 * 1000)));
+  }
+  const fileInput = document.getElementById("siswaFotoInput");
+  if (fileInput && fileInput.files[0]) {
+    item.fotoUrl = await compressImageFile(fileInput.files[0]);
+  }
+  if (!item.tanggalDaftar) item.tanggalDaftar = new Date().toISOString().slice(0, 10);
+  item.qrCodeData = "TS-SISWA-" + item.nis;
+
+  closeModal();
+  await saveRecord("siswa", item);
+}
+
+// =========================================================================
+// 3. DATA PELATIH
+// =========================================================================
+function renderPelatih() {
+  const list = state.db.pelatih || [];
+  return `
+    <div class="flex justify-end mb-5">
+      <button onclick="openPelatihForm()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-bold flex items-center gap-2 shadow">
+        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Pelatih
+      </button>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      ${list.map(p => `
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <img src="${escapeHtml(p.fotoUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(p.namaLengkap || 'P') + '&background=7f1d1d&color=fde047')}"
+              class="w-14 h-14 rounded-xl object-cover border bg-slate-100 shrink-0" />
+            <div class="min-w-0">
+              <div class="font-extrabold text-sm text-slate-900">${escapeHtml(p.namaLengkap)} ${p.gelar ? ', ' + escapeHtml(p.gelar) : ''}</div>
+              <div class="text-xs font-bold text-red-700">${escapeHtml(p.peran || 'Pelatih')}</div>
+              <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.tingkatSabuk || '')}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(p.noHp || '')}</div>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button onclick="openPelatihForm('${escapeHtml(p.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold">Edit</button>
+            <button onclick="deleteRecord('pelatih','${escapeHtml(p.id)}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold">Hapus</button>
+          </div>
+        </div>
+      `).join("") || '<p class="text-sm text-slate-400">Belum ada data pelatih.</p>'}
+    </div>
+  `;
+}
+
+function openPelatihForm(id = null) {
+  const p = id ? (state.db.pelatih || []).find(x => x.id === id) : {};
+  openModal(id ? "Edit Pelatih" : "Tambah Pelatih", `
+    <form onsubmit="submitPelatihForm(event, '${id || ''}')" class="space-y-3 text-sm">
+      <input name="namaLengkap" placeholder="Nama Lengkap" value="${escapeHtml(p.namaLengkap || '')}" required class="w-full px-3 py-2 border rounded-xl" />
+      <div class="grid grid-cols-2 gap-3">
+        <input name="gelar" placeholder="Gelar (mis. K.Ma)" value="${escapeHtml(p.gelar || '')}" class="w-full px-3 py-2 border rounded-xl" />
+        <input name="peran" placeholder="Peran / Jabatan" value="${escapeHtml(p.peran || '')}" class="w-full px-3 py-2 border rounded-xl" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <input name="tingkatSabuk" placeholder="Tingkat Sabuk" value="${escapeHtml(p.tingkatSabuk || '')}" class="w-full px-3 py-2 border rounded-xl" />
+        <input name="noHp" placeholder="No. HP" value="${escapeHtml(p.noHp || '')}" class="w-full px-3 py-2 border rounded-xl" />
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-600">Foto Pelatih</label>
+        <input type="file" id="pelatihFotoInput" accept="image/*" class="w-full mt-1 text-xs" />
+        <input type="hidden" name="fotoUrl" value="${escapeHtml(p.fotoUrl || '')}" />
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 text-white font-bold">Simpan Pelatih</button>
+    </form>
+  `);
+}
+
+async function submitPelatihForm(ev, id) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const existing = id ? (state.db.pelatih || []).find(x => x.id === id) : {};
+  const item = Object.assign({ status: "aktif" }, existing, Object.fromEntries(fd.entries()));
+  const fi = document.getElementById("pelatihFotoInput");
+  if (fi && fi.files[0]) item.fotoUrl = await compressImageFile(fi.files[0]);
+  closeModal();
+  await saveRecord("pelatih", item);
+}
+
+// =========================================================================
+// 4. ABSENSI
+// =========================================================================
+let absenDateFilter = "";
+
+function renderAbsensi() {
+  const logs = (state.db.absensi || []).filter(a => !absenDateFilter || a.tanggal === absenDateFilter).slice(0, 100);
+  return `
+    <div class="flex flex-col sm:flex-row gap-3 mb-5 justify-between">
+      <div class="flex items-center gap-2">
+        <input type="date" value="${absenDateFilter}" onchange="absenDateFilter=this.value; renderCurrentTab()"
+          class="px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl" />
+        ${absenDateFilter ? `<button onclick="absenDateFilter=''; renderCurrentTab()" class="text-xs font-bold text-red-700">Reset</button>` : ''}
+      </div>
+      <button onclick="openBulkAbsenModal()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-bold flex items-center justify-center gap-2 shadow">
+        <i data-lucide="check-square" class="w-4 h-4"></i> Input Absensi Hari Ini
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-50 border-b text-slate-500 uppercase">
+          <tr>
+            <th class="p-3">Tanggal</th>
+            <th class="p-3">Nama Siswa</th>
+            <th class="p-3">Status</th>
+            <th class="p-3">Verifikator</th>
+            <th class="p-3 text-right">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${logs.map(a => `
+            <tr class="hover:bg-slate-50">
+              <td class="p-3 font-mono">${escapeHtml(a.tanggal)} <span class="text-slate-400">${escapeHtml(a.waktu || '')}</span></td>
+              <td class="p-3 font-bold text-slate-800">${escapeHtml(a.namaSiswa)}</td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                  String(a.status).toLowerCase()==='hadir' ? 'bg-emerald-100 text-emerald-700' :
+                  String(a.status).toLowerCase()==='izin' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'
+                }">${escapeHtml(a.status)}</span>
+              </td>
+              <td class="p-3 text-slate-500">${escapeHtml(a.verifikatorPelatihNama || '-')}</td>
+              <td class="p-3 text-right">
+                <button onclick="deleteRecord('absensi','${escapeHtml(a.id)}')" class="text-red-600 font-bold hover:underline">Hapus</button>
+              </td>
+            </tr>
+          `).join("") || '<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada data absensi.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function openBulkAbsenModal() {
+  const today = new Date().toISOString().slice(0, 10);
+  const aktifSiswa = (state.db.siswa || []).filter(s => String(s.status).toLowerCase() === "aktif");
+  openModal("Input Absensi Latihan", `
+    <form onsubmit="submitBulkAbsen(event)" class="space-y-3 text-sm">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">Tanggal</label>
+          <input type="date" id="bulkAbsenDate" value="${today}" required class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Pelatih Verifikator</label>
+          <input type="text" id="bulkAbsenCoach" value="Coach Nizam" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+      </div>
+      <div class="max-h-72 overflow-y-auto divide-y border rounded-xl">
+        ${aktifSiswa.map(s => `
+          <div class="p-2.5 flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(s.namaLengkap)}</div>
+            <select data-siswa-id="${escapeHtml(s.id)}" data-siswa-nama="${escapeHtml(s.namaLengkap)}" data-sabuk="${escapeHtml(s.tingkatSabuk||'')}"
+              class="absen-select text-xs border rounded-lg px-2 py-1 bg-slate-50 font-semibold">
+              <option value="hadir">Hadir</option>
+              <option value="izin">Izin</option>
+              <option value="sakit">Sakit</option>
+              <option value="alpha">Alpha</option>
+            </select>
+          </div>
+        `).join("")}
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 text-white font-bold">Simpan Absensi ke Cloud</button>
+    </form>
+  `);
+}
+
+async function submitBulkAbsen(ev) {
+  ev.preventDefault();
+  const tanggal = document.getElementById("bulkAbsenDate").value;
+  const coach = document.getElementById("bulkAbsenCoach").value;
+  const waktu = new Date().toTimeString().slice(0, 5);
+  const selects = document.querySelectorAll(".absen-select");
+  const items = Array.from(selects).map((sel, i) => ({
+    id: `abs-${tanggal}-${sel.dataset.siswaId}`,
+    siswaId: sel.dataset.siswaId,
+    namaSiswa: sel.dataset.siswaNama,
+    tingkatSabuk: sel.dataset.sabuk,
+    tanggal,
+    waktu,
+    status: sel.value,
+    metode: "Manual Web",
+    verifikatorPelatihNama: coach
+  }));
+
+  closeModal();
+  state.db.absensi = [...items, ...(state.db.absensi || [])];
+  renderCurrentTab();
+
+  if (!state.isLocalPreview) {
+    showToast("Mengirim " + items.length + " data absensi...", "info");
+    const res = await apiPost({ action: "bulkUpsert", collection: "absensi", items });
+    if (res.ok) {
+      if (res.meta) state.lastVersion = Number(res.meta.version);
+      updateSyncHeader();
+      showToast("Absensi tersimpan ke Google Sheets!", "success");
+    } else {
+      showToast("Gagal simpan absensi: " + res.error, "error");
+    }
+  }
+}
+
+// =========================================================================
+// 5. NILAI & UKT
+// =========================================================================
+function renderNilai() {
+  const list = state.db.nilai || [];
+  return `
+    <div class="flex justify-end mb-4">
+      <button onclick="openNilaiForm()" class="px-4 py-2 rounded-xl bg-red-700 text-white text-sm font-bold flex items-center gap-2 shadow">
+        <i data-lucide="plus" class="w-4 h-4"></i> Input Nilai Siswa
+      </button>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-50 border-b text-slate-500 uppercase">
+          <tr>
+            <th class="p-3">Siswa</th>
+            <th class="p-3">Fisik</th>
+            <th class="p-3">Disiplin</th>
+            <th class="p-3">Stamina</th>
+            <th class="p-3">Rata-rata</th>
+            <th class="p-3">Kelayakan UKT</th>
+            <th class="p-3 text-right">Aksi</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${list.map(n => `
+            <tr class="hover:bg-slate-50">
+              <td class="p-3 font-bold text-slate-800">${escapeHtml(n.namaSiswa)}<div class="text-[10px] text-slate-400 font-normal">${escapeHtml(n.semester || '')} ${escapeHtml(n.tahunAjaran || '')}</div></td>
+              <td class="p-3">${escapeHtml(n.fisik ?? '-')}</td>
+              <td class="p-3">${escapeHtml(n.disiplin ?? '-')}</td>
+              <td class="p-3">${escapeHtml(n.stamina ?? '-')}</td>
+              <td class="p-3 font-extrabold text-red-700">${escapeHtml(n.nilaiRataRata ?? '-')} (${escapeHtml(n.predikat || '-')})</td>
+              <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">${escapeHtml(n.kelayakanUkt || '-')}</span></td>
+              <td class="p-3 text-right">
+                <button onclick="deleteRecord('nilai','${escapeHtml(n.id)}')" class="text-red-600 font-bold hover:underline">Hapus</button>
+              </td>
+            </tr>
+          `).join("") || '<tr><td colspan="7" class="p-6 text-center text-slate-400">Belum ada data nilai.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function openNilaiForm() {
+  const siswaOpts = (state.db.siswa || []).map(s => `<option value="${escapeHtml(s.id)}|${escapeHtml(s.namaLengkap)}|${escapeHtml(s.tingkatSabuk||'')}">${escapeHtml(s.namaLengkap)}</option>`).join("");
+  openModal("Input Nilai Siswa", `
+    <form onsubmit="submitNilaiForm(event)" class="space-y-3 text-sm">
+      <div>
+        <label class="text-xs font-bold text-slate-600">Pilih Siswa</label>
+        <select name="siswaPick" required class="w-full mt-1 px-3 py-2 border rounded-xl">${siswaOpts}</select>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div><label class="text-xs font-bold">Fisik</label><input type="number" name="fisik" value="85" min="0" max="100" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">Disiplin</label><input type="number" name="disiplin" value="90" min="0" max="100" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">Stamina</label><input type="number" name="stamina" value="85" min="0" max="100" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div><label class="text-xs font-bold">Jurus IPSI</label><input type="number" name="jurusIpsi" value="85" min="0" max="100" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+        <div><label class="text-xs font-bold">Tanding</label><input type="number" name="tanding" value="85" min="0" max="100" class="w-full mt-1 px-3 py-2 border rounded-xl" /></div>
+      </div>
+      <div>
+        <label class="text-xs font-bold">Kelayakan UKT</label>
+        <select name="kelayakanUkt" class="w-full mt-1 px-3 py-2 border rounded-xl">
+          <option value="Layak">Layak</option>
+          <option value="Perlu Pembinaan">Perlu Pembinaan</option>
+        </select>
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 text-white font-bold">Simpan Nilai</button>
+    </form>
+  `);
+}
+
+async function submitNilaiForm(ev) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const [siswaId, namaSiswa, tingkatSabuk] = fd.get("siswaPick").split("|");
+  const fisik = Number(fd.get("fisik")), disiplin = Number(fd.get("disiplin")), stamina = Number(fd.get("stamina"));
+  const jurusIpsi = Number(fd.get("jurusIpsi")), tanding = Number(fd.get("tanding"));
+  const totalSkor = fisik + disiplin + stamina + jurusIpsi + tanding;
+  const avg = Math.round(totalSkor / 5);
+  const predikat = avg >= 85 ? "A" : avg >= 75 ? "B" : "C";
+
+  closeModal();
+  await saveRecord("nilai", {
+    id: "nil-" + Date.now(),
+    siswaId, namaSiswa, tingkatSabuk,
+    semester: "Ganjil", tahunAjaran: "2026/2027",
+    fisik, disiplin, stamina, jurusIpsi, tanding,
+    totalSkor, nilaiRataRata: avg, predikat,
+    kelayakanUkt: fd.get("kelayakanUkt"),
+    tanggalPenilaian: new Date().toISOString().slice(0, 10),
+    pelatihNama: "Coach Nizam"
+  });
+}
+
+// =========================================================================
+// 6. KEUANGAN (IURAN & PENGELUARAN)
+// =========================================================================
+function renderKeuangan() {
+  const iuran = state.db.iuran || [];
+  const keluar = state.db.pengeluaran || [];
+  const totalIn = iuran.reduce((a, b) => a + Number(b.nominal || 0), 0);
+  const totalOut = keluar.reduce((a, b) => a + Number(b.nominal || 0), 0);
+
+  return `
+    <div class="grid sm:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white rounded-2xl p-4 border shadow-sm">
+        <div class="text-xs font-bold text-slate-400 uppercase">Total Iuran Masuk</div>
+        <div class="text-xl font-extrabold text-emerald-700 mt-1">${formatRupiah(totalIn)}</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border shadow-sm">
+        <div class="text-xs font-bold text-slate-400 uppercase">Total Pengeluaran</div>
+        <div class="text-xl font-extrabold text-red-700 mt-1">${formatRupiah(totalOut)}</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border shadow-sm">
+        <div class="text-xs font-bold text-slate-400 uppercase">Saldo Bersih</div>
+        <div class="text-xl font-extrabold text-slate-900 mt-1">${formatRupiah(totalIn - totalOut)}</div>
+      </div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl p-5 border shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-extrabold text-slate-800">Iuran Siswa</h3>
+          <button onclick="openIuranForm()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">+ Iuran</button>
+        </div>
+        <div class="space-y-2 max-h-96 overflow-y-auto">
+          ${iuran.map(i => `
+            <div class="p-3 rounded-xl bg-slate-50 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-bold text-slate-800">${escapeHtml(i.namaSiswa)}</div>
+                <div class="text-slate-500">${escapeHtml(i.bulan || '')} • ${escapeHtml(i.tanggalBayar || '')}</div>
+              </div>
+              <div class="text-right">
+                <div class="font-extrabold text-emerald-700">${formatRupiah(i.nominal)}</div>
+                <button onclick="deleteRecord('iuran','${escapeHtml(i.id)}')" class="text-[10px] text-red-500 hover:underline">Hapus</button>
+              </div>
+            </div>
+          `).join("") || '<p class="text-xs text-slate-400">Belum ada data iuran.</p>'}
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-extrabold text-slate-800">Pengeluaran</h3>
+          <button onclick="openKeluarForm()" class="px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-bold">+ Pengeluaran</button>
+        </div>
+        <div class="space-y-2 max-h-96 overflow-y-auto">
+          ${keluar.map(k => `
+            <div class="p-3 rounded-xl bg-slate-50 flex items-center justify-between gap-2 text-xs">
+              <div>
+                <div class="font-bold text-slate-800">${escapeHtml(k.judul)}</div>
+                <div class="text-slate-500">${escapeHtml(k.kategori || '')} • ${escapeHtml(k.tanggal || '')}</div>
+              </div>
+              <div class="text-right">
+                <div class="font-extrabold text-red-700">${formatRupiah(k.nominal)}</div>
+                <button onclick="deleteRecord('pengeluaran','${escapeHtml(k.id)}')" class="text-[10px] text-red-500 hover:underline">Hapus</button>
+              </div>
+            </div>
+          `).join("") || '<p class="text-xs text-slate-400">Belum ada pengeluaran.</p>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openIuranForm() {
+  const opts = (state.db.siswa || []).map(s => `<option value="${escapeHtml(s.id)}|${escapeHtml(s.namaLengkap)}">${escapeHtml(s.namaLengkap)}</option>`).join("");
+  openModal("Catat Iuran Siswa", `
+    <form onsubmit="submitIuranForm(event)" class="space-y-3 text-sm">
+      <select name="siswaPick" required class="w-full px-3 py-2 border rounded-xl">${opts}</select>
+      <input name="bulan" placeholder="Bulan (mis. Desember 2026)" required class="w-full px-3 py-2 border rounded-xl" />
+      <input type="number" name="nominal" placeholder="Nominal (Rp)" value="50000" required class="w-full px-3 py-2 border rounded-xl" />
+      <input type="date" name="tanggalBayar" value="${new Date().toISOString().slice(0,10)}" required class="w-full px-3 py-2 border rounded-xl" />
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold">Simpan Iuran</button>
+    </form>
+  `);
+}
+
+async function submitIuranForm(ev) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  const [siswaId, namaSiswa] = fd.get("siswaPick").split("|");
+  closeModal();
+  await saveRecord("iuran", {
+    id: "iur-" + Date.now(), siswaId, namaSiswa,
+    bulan: fd.get("bulan"), nominal: Number(fd.get("nominal")),
+    tanggalBayar: fd.get("tanggalBayar"), status: "lunas", metodeBayar: "Tunai", penerimaNama: "Admin"
+  });
+}
+
+function openKeluarForm() {
+  openModal("Catat Pengeluaran", `
+    <form onsubmit="submitKeluarForm(event)" class="space-y-3 text-sm">
+      <input name="judul" placeholder="Judul Pengeluaran" required class="w-full px-3 py-2 border rounded-xl" />
+      <input name="kategori" placeholder="Kategori (Operasional/Peralatan/Event)" value="Operasional" class="w-full px-3 py-2 border rounded-xl" />
+      <input type="number" name="nominal" placeholder="Nominal (Rp)" required class="w-full px-3 py-2 border rounded-xl" />
+      <input type="date" name="tanggal" value="${new Date().toISOString().slice(0,10)}" required class="w-full px-3 py-2 border rounded-xl" />
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 text-white font-bold">Simpan Pengeluaran</button>
+    </form>
+  `);
+}
+
+async function submitKeluarForm(ev) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  closeModal();
+  await saveRecord("pengeluaran", {
+    id: "kel-" + Date.now(),
+    judul: fd.get("judul"), kategori: fd.get("kategori"),
+    nominal: Number(fd.get("nominal")), tanggal: fd.get("tanggal"), penanggungJawab: "Admin"
+  });
+}
+
+// =========================================================================
+// 7. JADWAL & EVENT
+// =========================================================================
+function renderJadwal() {
+  return `
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl p-5 border shadow-sm">
+        <h3 class="font-extrabold text-slate-800 mb-4">Jadwal Latihan Mingguan</h3>
+        <div class="space-y-3">
+          ${(state.db.jadwal || []).map(j => `
+            <div class="p-3 rounded-xl bg-slate-50 border flex justify-between items-start gap-2 text-xs">
+              <div>
+                <div class="font-bold text-slate-900">${escapeHtml(j.hari)} • ${escapeHtml(j.jamMulai)} - ${escapeHtml(j.jamSelesai)}</div>
+                <div class="text-slate-600 mt-0.5">${escapeHtml(j.lokasi)}</div>
+                <div class="text-slate-400">${escapeHtml(j.materiUtama)} • Piket: ${escapeHtml(j.pelatihPiket)}</div>
+              </div>
+              <button onclick="deleteRecord('jadwal','${escapeHtml(j.id)}')" class="text-red-500 font-bold">Hapus</button>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-extrabold text-slate-800">Event &amp; Agenda</h3>
+          <button onclick="openEventForm()" class="px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-bold">+ Event</button>
+        </div>
+        <div class="space-y-3">
+          ${(state.db.events || []).map(e => `
+            <div class="p-3 rounded-xl bg-slate-50 border flex justify-between items-start gap-2 text-xs">
+              <div>
+                <div class="font-bold text-slate-900">${escapeHtml(e.judul)}</div>
+                <div class="text-red-700 font-semibold">${escapeHtml(e.tanggal)} • ${escapeHtml(e.waktu || '')}</div>
+                <div class="text-slate-500">${escapeHtml(e.lokasi)}</div>
+              </div>
+              <button onclick="deleteRecord('events','${escapeHtml(e.id)}')" class="text-red-500 font-bold">Hapus</button>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function openEventForm() {
+  openModal("Tambah Event Cabang", `
+    <form onsubmit="submitEventForm(event)" class="space-y-3 text-sm">
+      <input name="judul" placeholder="Nama Kegiatan / Event" required class="w-full px-3 py-2 border rounded-xl" />
+      <div class="grid grid-cols-2 gap-3">
+        <input type="date" name="tanggal" required class="w-full px-3 py-2 border rounded-xl" />
+        <input name="waktu" placeholder="Jam (mis. 08:00 WIB)" class="w-full px-3 py-2 border rounded-xl" />
+      </div>
+      <input name="lokasi" placeholder="Lokasi" class="w-full px-3 py-2 border rounded-xl" />
+      <textarea name="deskripsi" placeholder="Deskripsi singkat" class="w-full px-3 py-2 border rounded-xl"></textarea>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 text-white font-bold">Simpan Event</button>
+    </form>
+  `);
+}
+
+async function submitEventForm(ev) {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  closeModal();
+  await saveRecord("events", Object.assign({ id: "evt-" + Date.now(), status: "terjadwal", kategori: "Cabang" }, Object.fromEntries(fd.entries())));
+}
+
+// =========================================================================
+// 8. PENGATURAN & IMPORT / EXPORT JSON KE GOOGLE SHEETS
+// =========================================================================
+function renderPengaturan() {
+  return `
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl p-5 border shadow-sm space-y-4">
+        <h3 class="font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="upload-cloud" class="w-5 h-5 text-red-700"></i> Import Database JSON ke Google Sheets</h3>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          Pilih file <b>Database_Tapak_Suci_Sei_Beduk_2026-12-19.json</b> Anda. Sistem akan otomatis mengompres foto berukuran besar agar lolos batas sel Google Sheets dan mengunggah seluruh tabel (Siswa, Pelatih, Absensi, Nilai, Iuran, Pengeluaran, Event, Jadwal) satu per satu.
+        </p>
+        <input type="file" id="importJsonFile" accept=".json" class="w-full text-xs border p-2 rounded-xl bg-slate-50" />
+        <button onclick="runFullImportToSheets()" id="btnRunImport"
+          class="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-sm shadow">
+          Mulai Import ke Google Sheets
+        </button>
+        <div id="importProgressBox" class="hidden space-y-2">
+          <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+            <div id="importProgressBar" class="bg-emerald-600 h-2.5 transition-all" style="width:0%"></div>
+          </div>
+          <p id="importProgressText" class="text-xs font-semibold text-slate-600"></p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border shadow-sm space-y-4">
+        <h3 class="font-extrabold text-slate-800 flex items-center gap-2"><i data-lucide="download" class="w-5 h-5 text-emerald-700"></i> Export Backup JSON</h3>
+        <p class="text-xs text-slate-500">Unduh seluruh data terbaru dari Google Sheets sebagai file cadangan JSON.</p>
+        <button onclick="exportBackupJson()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">
+          Download Backup JSON
+        </button>
+        <hr />
+        <div class="text-xs text-slate-500 space-y-1">
+          <div><b>Status Koneksi:</b> ${state.isLocalPreview ? 'Mode Preview Lokal' : 'Terhubung ke Google Sheets'}</div>
+          <div class="truncate"><b>API URL:</b> ${escapeHtml(state.apiUrl || '-')}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function runFullImportToSheets() {
+  const fileEl = document.getElementById("importJsonFile");
+  if (!fileEl.files[0]) return showToast("Pilih file JSON terlebih dahulu!", "error");
+  if (state.isLocalPreview) return showToast("Hubungkan ke Google Sheets dulu sebelum import ke cloud!", "error");
+
+  const btn = document.getElementById("btnRunImport");
+  const box = document.getElementById("importProgressBox");
+  const bar = document.getElementById("importProgressBar");
+  const txt = document.getElementById("importProgressText");
+  btn.disabled = true;
+  box.classList.remove("hidden");
+
+  try {
+    const raw = await fileEl.files[0].text();
+    const json = JSON.parse(raw);
+    const cols = ["siswa", "pelatih", "absensi", "nilai", "iuran", "pengeluaran", "events", "jadwal", "auditLogs"];
+
+    for (let i = 0; i < cols.length; i++) {
+      const col = cols[i];
+      let items = Array.isArray(json[col]) ? json[col] : [];
+      txt.textContent = `Memproses & mengunggah "${col}" (${items.length} data)...`;
+      bar.style.width = Math.round(((i) / cols.length) * 100) + "%";
+
+      // Kompres foto base64 yang terlalu panjang (misalnya di data pelatih)
+      if (col === "siswa" || col === "pelatih") {
+        const cleaned = [];
+        for (const it of items) {
+          const copy = Object.assign({}, it);
+          if (copy.fotoUrl && copy.fotoUrl.length > 35000) {
+            copy.fotoUrl = await compressBase64String(copy.fotoUrl);
+          }
+          cleaned.push(copy);
+        }
+        items = cleaned;
+      }
+
+      const res = await apiPost({ action: "importCollection", collection: col, items });
+      if (!res.ok) throw new Error(`Gagal import ${col}: ${res.error}`);
+    }
+
+    bar.style.width = "100%";
+    txt.textContent = "Import selesai 100%! Menyinkronkan data...";
+    await syncNow(false);
+    showToast("Seluruh database JSON berhasil masuk ke Google Sheets!", "success");
+  } catch (err) {
+    txt.textContent = "Error: " + err.message;
+    showToast("Import gagal: " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function exportBackupJson() {
+  const blob = new Blob([JSON.stringify(state.db, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Backup_Tapak_Suci_Sei_Beduk_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+</script>
+</body>
+</html>
