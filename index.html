@@ -2109,69 +2109,479 @@ function downloadRaportWord(siswaId) {
 // =========================================================================
 // 3. DATA PELATIH, 4. ABSENSI, 6. KEUANGAN, 7. JADWAL, 8. PENGATURAN
 // =========================================================================
+// =========================================================================
+// 3. DATA PELATIH & GURU (DETAIL MODAL + QR + KTA PELATIH + SURAT KETERANGAN)
+// =========================================================================
+let pelatihQuery = "";
+
+const PELATIH_BELT_OPTIONS = [
+  "Kader Dasar (Biru Polos)",
+  "Kader Muda (Melati Biru 1)",
+  "Kader Madya (Melati Biru 2)",
+  "Kader Kepala (Melati Biru 3)",
+  "Kader Utama (Melati Biru 4)",
+  "Pendekar Muda (Melati Hitam 1)",
+  "Pendekar Madya (Melati Hitam 2)",
+  "Pendekar Kepala (Melati Hitam 3)",
+  "Pendekar Utama (Melati Hitam 4)",
+  "Pendekar Besar (Melati Hitam 5)",
+  "Siswa Melati 4 (Asisten Pelatih)"
+];
+
+const PELATIH_SPESIALISASI_OPTIONS = [
+  "Teknik Tanding IPSI",
+  "Jurus Seni Tunggal / Ganda / Regu",
+  "Jurus Dasar & Tradisional Tapak Suci",
+  "Pembinaan Fisik & Stamina",
+  "Manajemen, Administrasi & Kurikulum",
+  "Al-Islam & Kemuhammadiyahan",
+  "Pelatih Umum"
+];
+
 function renderPelatih() {
-  const list = state.db.pelatih || [];
+  const list = (state.db.pelatih || []).filter(p => {
+    const q = pelatihQuery.toLowerCase();
+    return !q ||
+      (p.namaLengkap || "").toLowerCase().includes(q) ||
+      (p.nip || "").toLowerCase().includes(q) ||
+      (p.spesialisasi || "").toLowerCase().includes(q) ||
+      (p.tingkatSabuk || "").toLowerCase().includes(q);
+  });
+
   return `
-    <div class="flex justify-end mb-5">
-      <button onclick="openPelatihForm()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-bold flex items-center gap-2 shadow">
-        <i data-lucide="plus" class="w-4 h-4"></i> Tambah Pelatih
-      </button>
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-5 flex flex-col sm:flex-row gap-3 items-center justify-between">
+      <input type="text" value="${escapeHtml(pelatihQuery)}" oninput="pelatihQuery=this.value; renderCurrentTab()"
+        placeholder="Cari nama, NIP, sabuk, atau spesialisasi pelatih..."
+        class="w-full sm:flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+      <div class="flex flex-wrap items-center gap-2 text-xs font-bold shrink-0">
+        <button onclick="exportDataPelatihPDF()" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak PDF Pelatih
+        </button>
+        <button onclick="openPelatihForm()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white flex items-center gap-1.5 shadow">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + Tambah Pelatih/Guru
+        </button>
+      </div>
     </div>
+
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      ${list.map(p => `
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between gap-3">
+      ${list.map(p => {
+        const isAktif = String(p.status || "aktif").toLowerCase() === "aktif";
+        const displayName = p.gelar && !(p.namaLengkap || "").includes(p.gelar)
+          ? `${p.namaLengkap}, ${p.gelar}`
+          : (p.namaLengkap || "-");
+        return `
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 hover:shadow-md transition flex flex-col justify-between gap-3">
           <div class="flex items-start gap-3">
             <img src="${escapeHtml(p.fotoUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(p.namaLengkap || 'P') + '&background=7f1d1d&color=fde047')}"
-              class="w-14 h-14 rounded-xl object-cover border bg-slate-100 shrink-0" />
-            <div class="min-w-0">
-              <div class="font-extrabold text-sm text-slate-900">${escapeHtml(p.namaLengkap)} ${p.gelar ? ', ' + escapeHtml(p.gelar) : ''}</div>
-              <div class="text-xs font-bold text-red-700">${escapeHtml(p.peran || 'Pelatih')}</div>
-              <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(p.tingkatSabuk || '')}</div>
-              <div class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(p.noHp || '')}</div>
+              class="w-14 h-14 rounded-2xl object-cover border-2 border-amber-200 bg-slate-100 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(displayName)}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${isAktif ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${isAktif ? 'AKTIF' : 'NONAKTIF'}</span>
+              </div>
+              <div class="text-[11px] font-mono text-slate-400">${escapeHtml(p.nip || 'NIP Belum Diisi')} • <span class="text-amber-700 font-bold uppercase">${escapeHtml(p.peran || 'PELATIH')}</span></div>
+              <div class="text-xs font-bold text-red-700 truncate mt-0.5">${escapeHtml(p.tingkatSabuk || '-')}</div>
+              <div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(p.spesialisasi || 'Pelatih Tapak Suci')}</div>
             </div>
           </div>
-          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-            <button onclick="openPelatihForm('${escapeHtml(p.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold">Edit</button>
-            <button onclick="deleteRecord('pelatih','${escapeHtml(p.id)}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold">Hapus</button>
+
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100 text-[11px] text-slate-600 space-y-1">
+            <div class="flex items-center gap-1.5 truncate"><i data-lucide="phone" class="w-3 h-3 text-emerald-600 shrink-0"></i> ${escapeHtml(p.noHp || '-')}</div>
+            <div class="flex items-center gap-1.5 truncate"><i data-lucide="mail" class="w-3 h-3 text-red-600 shrink-0"></i> ${escapeHtml(p.email || 'tapaksucicabseibeduk@gmail.com')}</div>
           </div>
-        </div>
-      `).join("") || '<p class="text-sm text-slate-400">Belum ada data pelatih.</p>'}
+
+          <div class="flex items-center justify-between gap-1.5 pt-1">
+            <button onclick="openPelatihDetailModal('${escapeHtml(p.id)}')" class="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-900 hover:bg-black text-amber-300 text-[11px] font-bold flex items-center justify-center gap-1">
+              <i data-lucide="id-card" class="w-3.5 h-3.5"></i> Profil &amp; KTA
+            </button>
+            <button onclick="printSuratPelatih('${escapeHtml(p.id)}')" class="py-1.5 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold" title="Cetak Surat Keterangan Pelatih">
+              Surat Ket.
+            </button>
+            <a href="${formatWaLink(p.noHp)}" target="_blank" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700" title="Hubungi WhatsApp">
+              <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+            </a>
+            <button onclick="deleteRecord('pelatih','${escapeHtml(p.id)}')" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600" title="Hapus Pelatih">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>`;
+      }).join("") || '<div class="col-span-full text-center py-12 text-slate-400 text-sm">Belum ada data pelatih / guru.</div>'}
     </div>
   `;
 }
 
-function openPelatihForm(id = null) {
-  const p = id ? (state.db.pelatih || []).find(x => x.id === id) : {};
-  openModal(id ? "Edit Pelatih" : "Tambah Pelatih", `
-    <form onsubmit="submitPelatihForm(event, '${id || ''}')" class="space-y-3 text-sm">
-      <input name="namaLengkap" placeholder="Nama Lengkap" value="${escapeHtml(p.namaLengkap || '')}" required class="w-full px-3 py-2 border rounded-xl" />
-      <div class="grid grid-cols-2 gap-3">
-        <input name="gelar" placeholder="Gelar (mis. K.Ma)" value="${escapeHtml(p.gelar || '')}" class="w-full px-3 py-2 border rounded-xl" />
-        <input name="peran" placeholder="Peran / Jabatan" value="${escapeHtml(p.peran || '')}" class="w-full px-3 py-2 border rounded-xl" />
+function openPelatihDetailModal(pelatihId) {
+  const p = (state.db.pelatih || []).find(x => String(x.id) === String(pelatihId));
+  if (!p) return;
+
+  const isAktif = String(p.status || "aktif").toLowerCase() === "aktif";
+  const displayName = p.gelar && !(p.namaLengkap || "").includes(p.gelar)
+    ? `${p.namaLengkap}, ${p.gelar}`
+    : (p.namaLengkap || "");
+  const nipCode = p.nip || ("TS-SB-" + String((state.db.pelatih || []).indexOf(p) + 1).padStart(3, "0"));
+  const qrValue = p.qrCodeData || ("TS-PELATIH-" + nipCode);
+
+  const beltChoices = PELATIH_BELT_OPTIONS.includes(p.tingkatSabuk)
+    ? PELATIH_BELT_OPTIONS
+    : (p.tingkatSabuk ? [p.tingkatSabuk, ...PELATIH_BELT_OPTIONS] : PELATIH_BELT_OPTIONS);
+
+  const specChoices = PELATIH_SPESIALISASI_OPTIONS.includes(p.spesialisasi)
+    ? PELATIH_SPESIALISASI_OPTIONS
+    : (p.spesialisasi ? [p.spesialisasi, ...PELATIH_SPESIALISASI_OPTIONS] : PELATIH_SPESIALISASI_OPTIONS);
+
+  const headerHtml = `
+    <div class="flex items-center gap-3 min-w-0">
+      <img src="${escapeHtml(p.fotoUrl || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(p.namaLengkap || 'P') + '&background=7f1d1d&color=fde047')}"
+        class="w-12 h-12 rounded-full object-cover border-2 border-amber-300 bg-white shrink-0 shadow" />
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-extrabold text-base truncate">${escapeHtml(displayName)}</span>
+          <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-red-950 uppercase">${escapeHtml(p.peran || 'PELATIH')}</span>
+        </div>
+        <div class="text-xs text-amber-100 truncate">NIP: ${escapeHtml(nipCode)} • ${escapeHtml(p.tingkatSabuk || 'Kader Muda (Melati Biru 1)')}</div>
       </div>
+    </div>
+    <button onclick="closeModal()" class="p-1.5 rounded-xl hover:bg-white/20 text-white shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
+  `;
+
+  const bodyHtml = `
+    <div class="grid md:grid-cols-12 gap-5">
+      <!-- KOLOM KIRI: QR VERIFIKATOR & AKSI CETAK -->
+      <div class="md:col-span-4 flex flex-col items-center text-center bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+          <div id="pelatihQrBox" class="flex items-center justify-center"></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-mono font-extrabold text-slate-700">${escapeHtml(qrValue)}</div>
+          <div class="text-[10px] text-slate-400 leading-tight mt-0.5">Kartu Tanda Verifikator Resmi<br/>Cabang Sei Beduk</div>
+        </div>
+        <button onclick="printKtaPelatih('${escapeHtml(p.id)}')" class="w-full py-2.5 px-3 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-xs shadow flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> Print KTA Pelatih (PDF)
+        </button>
+        <button onclick="printSuratPelatih('${escapeHtml(p.id)}')" class="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Surat Keterangan Pelatih
+        </button>
+        <label class="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-100 text-red-700 border border-red-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Ganti Pasfoto
+          <input type="file" accept="image/*" class="hidden" onchange="changePelatihPhoto(event,'${escapeHtml(p.id)}')" />
+        </label>
+      </div>
+
+      <!-- KOLOM KANAN: FORM PROFIL LENGKAP -->
+      <form id="pelatihDetailForm" onsubmit="savePelatihDetailForm(event,'${escapeHtml(p.id)}')" class="md:col-span-8 space-y-3.5 text-xs">
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block font-bold text-slate-600 mb-1">Nama Lengkap &amp; Gelar:</label>
+            <input name="namaLengkap" value="${escapeHtml(displayName)}" required class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">NIP Pelatih:</label>
+            <input name="nip" value="${escapeHtml(nipCode)}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none font-mono" />
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Tingkatan Sabuk:</label>
+            <select name="tingkatSabuk" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-red-600 focus:outline-none">
+              ${beltChoices.map(b => `<option value="${escapeHtml(b)}" ${p.tingkatSabuk === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Spesialisasi Materi:</label>
+            <select name="spesialisasi" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-red-600 focus:outline-none">
+              ${specChoices.map(sp => `<option value="${escapeHtml(sp)}" ${p.spesialisasi === sp ? 'selected' : ''}>${escapeHtml(sp)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Nomor Kontak WhatsApp:</label>
+            <input name="noHp" value="${escapeHtml(p.noHp || '')}" placeholder="0812xxxxxxxx" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Email Resmi:</label>
+            <input type="email" name="email" value="${escapeHtml(p.email || '')}" placeholder="nama@tapaksuciseibeduk.id" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Peran / Jabatan Cabang:</label>
+          <input name="peran" value="${escapeHtml(p.peran || 'Pelatih')}" placeholder="Pelatih Kepala / Penguji / Asisten Pelatih" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Biografi &amp; Pengalaman Melatih:</label>
+          <textarea name="bio" rows="3" placeholder="Tuliskan pengalaman melatih, lisensi, atau prestasi..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none">${escapeHtml(p.bio || '')}</textarea>
+        </div>
+      </form>
+    </div>
+
+    <!-- FOOTER AKSI -->
+    <div class="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-2">
+        <button onclick="toggleStatusPelatih('${escapeHtml(p.id)}')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200 flex items-center gap-1.5">
+          <i data-lucide="user-x" class="w-3.5 h-3.5"></i> ${isAktif ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
+        </button>
+        <button onclick="closeModal(); deleteRecord('pelatih','${escapeHtml(p.id)}')" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold border border-red-200 flex items-center gap-1.5">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus Pelatih
+        </button>
+      </div>
+      <button type="submit" form="pelatihDetailForm" class="px-6 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold shadow-md transition">
+        Simpan Perubahan
+      </button>
+    </div>
+  `;
+
+  openModal("", bodyHtml, headerHtml, "max-w-3xl");
+
+  const qrTarget = document.getElementById("pelatihQrBox");
+  if (qrTarget && window.QRCode) {
+    qrTarget.innerHTML = "";
+    new QRCode(qrTarget, { text: qrValue, width: 132, height: 132 });
+  }
+}
+
+async function savePelatihDetailForm(ev, pelatihId) {
+  ev.preventDefault();
+  const p = (state.db.pelatih || []).find(x => String(x.id) === String(pelatihId));
+  if (!p) return;
+  const fd = new FormData(ev.target);
+  const updated = Object.assign({}, p, Object.fromEntries(fd.entries()));
+  updated.gelar = ""; // sudah digabung pada Nama Lengkap & Gelar agar tidak duplikat
+  updated.qrCodeData = "TS-PELATIH-" + (updated.nip || "TS-SB-001");
+  await saveRecord("pelatih", updated);
+  openPelatihDetailModal(pelatihId);
+}
+
+async function changePelatihPhoto(ev, pelatihId) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const p = (state.db.pelatih || []).find(x => String(x.id) === String(pelatihId));
+  if (!p) return;
+  const dataUrl = await compressImageFile(file, 300, 0.72);
+  await saveRecord("pelatih", Object.assign({}, p, { fotoUrl: dataUrl }));
+  openPelatihDetailModal(pelatihId);
+}
+
+async function toggleStatusPelatih(pelatihId) {
+  const p = (state.db.pelatih || []).find(x => String(x.id) === String(pelatihId));
+  if (!p) return;
+  const nextStatus = String(p.status || "aktif").toLowerCase() === "aktif" ? "nonaktif" : "aktif";
+  await saveRecord("pelatih", Object.assign({}, p, { status: nextStatus }));
+  openPelatihDetailModal(pelatihId);
+}
+
+function openPelatihForm(id = null) {
+  if (id) return openPelatihDetailModal(id);
+  const nextNip = "TS-SB-" + String((state.db.pelatih || []).length + 1).padStart(3, "0");
+  openModal("Tambah Pelatih / Guru Baru", `
+    <form onsubmit="submitPelatihForm(event)" class="space-y-3 text-sm">
       <div class="grid grid-cols-2 gap-3">
-        <input name="tingkatSabuk" placeholder="Tingkat Sabuk" value="${escapeHtml(p.tingkatSabuk || '')}" class="w-full px-3 py-2 border rounded-xl" />
-        <input name="noHp" placeholder="No. HP" value="${escapeHtml(p.noHp || '')}" class="w-full px-3 py-2 border rounded-xl" />
+        <div>
+          <label class="text-xs font-bold text-slate-600">NIP Pelatih</label>
+          <input name="nip" value="${nextNip}" required class="w-full mt-1 px-3 py-2 border rounded-xl font-mono" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Peran / Jabatan</label>
+          <input name="peran" value="Pelatih" required class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
       </div>
       <div>
-        <label class="text-xs font-bold text-slate-600">Foto Pelatih</label>
-        <input type="file" id="pelatihFotoInput" accept="image/*" class="w-full mt-1 text-xs" />
-        <input type="hidden" name="fotoUrl" value="${escapeHtml(p.fotoUrl || '')}" />
+        <label class="text-xs font-bold text-slate-600">Nama Lengkap &amp; Gelar *</label>
+        <input name="namaLengkap" placeholder="Contoh: Khairul Nizam, S.Kom" required class="w-full mt-1 px-3 py-2 border rounded-xl" />
       </div>
-      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 text-white font-bold">Simpan Pelatih</button>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">Tingkatan Sabuk</label>
+          <select name="tingkatSabuk" class="w-full mt-1 px-3 py-2 border rounded-xl bg-white">
+            ${PELATIH_BELT_OPTIONS.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Spesialisasi Materi</label>
+          <select name="spesialisasi" class="w-full mt-1 px-3 py-2 border rounded-xl bg-white">
+            ${PELATIH_SPESIALISASI_OPTIONS.map(sp => `<option value="${escapeHtml(sp)}">${escapeHtml(sp)}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-600">No. WhatsApp</label>
+          <input name="noHp" placeholder="0812xxxxxxxx" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-600">Email Resmi</label>
+          <input type="email" name="email" placeholder="nama@tapaksuciseibeduk.id" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-600">Biografi &amp; Pengalaman Melatih</label>
+        <textarea name="bio" rows="2" class="w-full mt-1 px-3 py-2 border rounded-xl"></textarea>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-600">Pasfoto Pelatih</label>
+        <input type="file" id="pelatihFotoInput" accept="image/*" class="w-full mt-1 text-xs" />
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold shadow">Simpan Pelatih Baru</button>
     </form>
   `, null, "max-w-lg");
 }
 
-async function submitPelatihForm(ev, id) {
+async function submitPelatihForm(ev) {
   ev.preventDefault();
   const fd = new FormData(ev.target);
-  const existing = id ? (state.db.pelatih || []).find(x => x.id === id) : {};
-  const item = Object.assign({ status: "aktif" }, existing, Object.fromEntries(fd.entries()));
+  const item = Object.assign({
+    status: "aktif",
+    tanggalBergabung: new Date().toISOString().slice(0, 10)
+  }, Object.fromEntries(fd.entries()));
+  item.qrCodeData = "TS-PELATIH-" + (item.nip || Date.now());
   const fi = document.getElementById("pelatihFotoInput");
-  if (fi && fi.files[0]) item.fotoUrl = await compressImageFile(fi.files[0]);
+  if (fi && fi.files[0]) item.fotoUrl = await compressImageFile(fi.files[0], 300, 0.72);
   closeModal();
   await saveRecord("pelatih", item);
+}
+
+function printKtaPelatih(pelatihId) {
+  const p = (state.db.pelatih || []).find(x => String(x.id) === String(pelatihId));
+  if (!p) return;
+  const displayName = p.gelar && !(p.namaLengkap || "").includes(p.gelar) ? `${p.namaLengkap}, ${p.gelar}` : (p.namaLengkap || "-");
+  const nipCode = p.nip || "TS-SB-001";
+  const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(p.qrCodeData || ("TS-PELATIH-" + nipCode))}`;
+  const html = `
+    <div style="display:flex; gap:18px; flex-wrap:wrap; justify-content:center; margin-top:20px;">
+      <div style="width:350px; height:220px; border:2px solid #991b1b; border-radius:14px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; background:#fff;">
+        <div style="background:linear-gradient(135deg,#7f1d1d,#b91c1c,#d97706); color:#fff; padding:8px 10px; display:flex; align-items:center; justify-content:space-between;">
+          <img src="${LOGO_TS}" style="width:34px; height:34px; border-radius:50%; background:#fff; padding:2px;" />
+          <div style="text-align:center; line-height:1.2;">
+            <div style="font-size:10px; font-weight:800;">TAPAK SUCI PUTERA MUHAMMADIYAH</div>
+            <div style="font-size:8px; color:#fde047; font-weight:800;">KTA PELATIH / VERIFIKATOR • PIMDA 156 BATAM</div>
+          </div>
+          <img src="${LOGO_IPSI}" style="width:34px; height:34px; border-radius:50%; background:#fff; padding:2px;" />
+        </div>
+        <div style="padding:10px 12px; display:flex; align-items:center; gap:10px; flex:1;">
+          <img src="${escapeHtml(p.fotoUrl || '')}" style="width:68px; height:88px; object-fit:cover; border-radius:8px; border:1px solid #d97706;" />
+          <div style="font-size:10px; line-height:1.35; flex:1;">
+            <div style="font-size:8px; color:#6b7280; font-weight:700;">NAMA PELATIH &amp; GELAR</div>
+            <div style="font-weight:900; font-size:11px; color:#111;">${escapeHtml(displayName)}</div>
+            <div style="font-size:8px; color:#6b7280; font-weight:700; margin-top:4px;">NIP / JABATAN</div>
+            <div style="font-weight:800; color:#991b1b;">${escapeHtml(nipCode)} • ${escapeHtml(p.peran || 'Pelatih')}</div>
+            <div style="font-size:8px; color:#6b7280; font-weight:700; margin-top:4px;">TINGKAT &amp; SPESIALISASI</div>
+            <div style="font-weight:700;">${escapeHtml(p.tingkatSabuk || '-')}</div>
+            <div style="font-size:9px; color:#374151;">${escapeHtml(p.spesialisasi || '')}</div>
+          </div>
+          <img src="${qrImg}" style="width:64px; height:64px; border:1px solid #e5e7eb; padding:2px; border-radius:6px;" />
+        </div>
+        <div style="background:#111827; color:#fde047; font-size:7.5px; font-weight:700; text-align:center; padding:5px;">
+          Kartu Tanda Verifikator Resmi • Pimpinan Cabang Tapak Suci Sei Beduk Kota Batam
+        </div>
+      </div>
+
+      <div style="width:350px; height:220px; border:2px solid #991b1b; border-radius:14px; overflow:hidden; padding:12px 14px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; background:#fff;">
+        <div style="text-align:center; font-weight:900; font-size:11px; color:#991b1b; border-bottom:1px solid #fecaca; padding-bottom:4px;">IKRAR ANGGOTA TAPAK SUCI</div>
+        <ol style="margin:6px 0; padding-left:16px; font-size:9px; line-height:1.45; color:#1f2937;">
+          <li>Setia menjalankan ibadah dengan ikhlas karena Allah semata.</li>
+          <li>Mengabdi kepada Allah, berbakti kepada Bangsa dan Negara, serta membela keadilan dan kebenaran.</li>
+          <li>Menjauhkan diri dari segala perangai dan tingkah laku yang tercela.</li>
+          <li>Mencari perdamaian dan kasih sayang serta menjauhi perselisihan dan permusuhan.</li>
+          <li>Patuh dan taat pada peraturan serta percaya kepada kebijaksanaan pimpinan.</li>
+        </ol>
+        <div style="font-size:8px; text-align:center; color:#6b7280; border-top:1px solid #e5e7eb; padding-top:4px;">
+          Ketua Cabang Sei Beduk: Yuniarti, SH • Batam
+        </div>
+      </div>
+    </div>
+  `;
+  openPrintPopup("KTA Pelatih - " + displayName, html);
+}
+
+function printSuratPelatih(pelatihId) {
+  const p = (state.db.pelatih || []).find(x => String(x.id) === String(pelatihId));
+  if (!p) return;
+  const displayName = p.gelar && !(p.namaLengkap || "").includes(p.gelar) ? `${p.namaLengkap}, ${p.gelar}` : (p.namaLengkap || "-");
+  const nipCode = p.nip || "TS-SB-001";
+  const html = `
+    <div style="border:1px solid #d1d5db; padding:24px 28px; background:#fff; max-width:780px; margin:0 auto; line-height:1.6;">
+      ${buildKopSuratHtml()}
+      <div style="text-align:center; margin:18px 0;">
+        <div style="font-size:15px; font-weight:900; text-decoration:underline; letter-spacing:0.6px;">SURAT KETERANGAN AKTIF MELATIH</div>
+        <div style="font-size:11px; color:#374151; margin-top:3px;">Nomor: 018/SK-PEL/TS-SB/${new Date().getFullYear()}</div>
+      </div>
+      <p style="font-size:12px;">Yang bertanda tangan di bawah ini, Pimpinan Cabang Tapak Suci Putera Muhammadiyah Sei Beduk Kota Batam, menerangkan dengan sesungguhnya bahwa:</p>
+      <table style="width:100%; font-size:12px; margin:12px 0 16px 14px;">
+        <tr><td style="width:32%; padding:4px 0; font-weight:700;">Nama Lengkap &amp; Gelar</td><td>: <b>${escapeHtml(displayName)}</b></td></tr>
+        <tr><td style="padding:4px 0; font-weight:700;">Nomor Induk Pelatih (NIP)</td><td>: ${escapeHtml(nipCode)}</td></tr>
+        <tr><td style="padding:4px 0; font-weight:700;">Tingkatan Sabuk</td><td>: ${escapeHtml(p.tingkatSabuk || '-')}</td></tr>
+        <tr><td style="padding:4px 0; font-weight:700;">Jabatan / Peran</td><td>: ${escapeHtml(p.peran || 'Pelatih Tapak Suci')}</td></tr>
+        <tr><td style="padding:4px 0; font-weight:700;">Spesialisasi Materi</td><td>: ${escapeHtml(p.spesialisasi || '-')}</td></tr>
+        <tr><td style="padding:4px 0; font-weight:700;">No. Kontak / Email</td><td>: ${escapeHtml(p.noHp || '-')} / ${escapeHtml(p.email || '-')}</td></tr>
+        <tr><td style="padding:4px 0; font-weight:700;">Status Keaktifan</td><td>: <b style="color:#047857;">${String(p.status || 'aktif').toUpperCase()}</b></td></tr>
+      </table>
+      <p style="font-size:12px; text-align:justify;">
+        Benar nama tersebut di atas adalah <b>Pelatih / Verifikator Resmi</b> yang aktif membina dan melatih siswa pada Perguruan Seni Bela Diri Indonesia Tapak Suci Putera Muhammadiyah Pimpinan Cabang Sei Beduk, Kota Batam.
+      </p>
+      <p style="font-size:12px; text-align:justify;">
+        Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagaimana mestinya.
+      </p>
+      <table style="width:100%; margin-top:34px; font-size:12px; text-align:center;">
+        <tr>
+          <td style="width:50%;"></td>
+          <td style="width:50%;">
+            Batam, ${formatTanggalIndo(new Date().toISOString())}<br/>
+            Pimpinan Cabang Tapak Suci Sei Beduk,<br/>
+            Ketua Cabang<br/><br/><br/><br/>
+            <b><u>Yuniarti, SH</u></b>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+  openPrintPopup("Surat_Keterangan_Pelatih_" + displayName.replace(/\s+/g, "_"), html);
+}
+
+function exportDataPelatihPDF() {
+  const list = state.db.pelatih || [];
+  const html = `
+    ${buildKopSuratHtml()}
+    <div style="text-align:center; margin-bottom:14px;">
+      <div style="font-size:14px; font-weight:900; text-decoration:underline;">DAFTAR PELATIH &amp; GURU TAPAK SUCI CABANG SEI BEDUK</div>
+      <div style="font-size:11px; color:#4b5563; margin-top:2px;">Total: ${list.length} Pelatih • Dicetak: ${formatTanggalIndo(new Date().toISOString())}</div>
+    </div>
+    <table style="width:100%; border:1px solid #374151; font-size:10.5px;">
+      <thead>
+        <tr style="background:#7f1d1d; color:#fde047;">
+          <th style="border:1px solid #374151; padding:6px;">No</th>
+          <th style="border:1px solid #374151; padding:6px;">NIP</th>
+          <th style="border:1px solid #374151; padding:6px; text-align:left;">Nama Lengkap &amp; Gelar</th>
+          <th style="border:1px solid #374151; padding:6px; text-align:left;">Tingkat Sabuk</th>
+          <th style="border:1px solid #374151; padding:6px; text-align:left;">Spesialisasi</th>
+          <th style="border:1px solid #374151; padding:6px; text-align:left;">Kontak WA</th>
+          <th style="border:1px solid #374151; padding:6px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list.map((p, i) => `
+          <tr>
+            <td style="border:1px solid #9ca3af; padding:6px; text-align:center;">${i+1}</td>
+            <td style="border:1px solid #9ca3af; padding:6px; text-align:center;">${escapeHtml(p.nip || '-')}</td>
+            <td style="border:1px solid #9ca3af; padding:6px; font-weight:700;">${escapeHtml(p.namaLengkap)}${p.gelar ? ', ' + escapeHtml(p.gelar) : ''}</td>
+            <td style="border:1px solid #9ca3af; padding:6px;">${escapeHtml(p.tingkatSabuk || '-')}</td>
+            <td style="border:1px solid #9ca3af; padding:6px;">${escapeHtml(p.spesialisasi || '-')}</td>
+            <td style="border:1px solid #9ca3af; padding:6px;">${escapeHtml(p.noHp || '-')}</td>
+            <td style="border:1px solid #9ca3af; padding:6px; text-align:center;">${escapeHtml(p.status || 'aktif')}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+    <table style="width:100%; margin-top:28px; font-size:11px; text-align:center;">
+      <tr>
+        <td style="width:50%;">Mengetahui,<br/>Ketua Cabang Tapak Suci Sei Beduk<br/><br/><br/><br/><b><u>Yuniarti, SH</u></b></td>
+        <td style="width:50%;">Batam, ${formatTanggalIndo(new Date().toISOString())}<br/>Pelatih Kepala Cabang<br/><br/><br/><br/><b><u>Khairul Nizam, S. Kom, K. Ma</u></b></td>
+      </tr>
+    </table>
+  `;
+  openPrintPopup("Daftar_Pelatih_Tapak_Suci_Sei_Beduk", html);
 }
 
 let absenDateFilter = "";
