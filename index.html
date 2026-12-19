@@ -116,6 +116,79 @@
     </div>
   </div>
 
+  <!-- ==================== FORM PENDAFTARAN PUBLIK PELATIH & GURU ==================== -->
+  <div id="publicPelatihScreen" class="hidden min-h-screen ts-gradient py-6 px-4 flex items-center justify-center">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden border-t-4 border-amber-400">
+      <div class="ts-gradient text-white p-6 flex items-center justify-between gap-4">
+        <img id="pubPelatihLogoTs" class="w-14 h-14 rounded-full bg-white p-1 object-contain shadow" />
+        <div class="text-center flex-1">
+          <div class="text-[11px] font-bold tracking-widest text-amber-200 uppercase">Pimpinan Daerah 156 Kota Batam</div>
+          <h1 class="text-lg sm:text-xl font-extrabold leading-tight mt-0.5">FORMULIR DATA PELATIH &amp; GURU</h1>
+          <div class="text-xs text-amber-100">Tapak Suci Putera Muhammadiyah • Cabang Sei Beduk</div>
+        </div>
+        <img id="pubPelatihLogoIpsi" class="w-14 h-14 rounded-full bg-white p-1 object-contain shadow" />
+      </div>
+
+      <form id="publicPelatihForm" onsubmit="submitPublicPelatihRegister(event)" class="p-6 space-y-4 text-sm">
+        <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs">
+          Silakan lengkapi biodata Pelatih / Guru Tapak Suci di bawah ini. Data akan otomatis tersimpan ke database resmi Cabang Sei Beduk dan mendapatkan NIP serta QR Verifikator.
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-600">Nama Lengkap &amp; Gelar *</label>
+            <input name="namaLengkap" required placeholder="Contoh: Khairul Nizam, S.Kom, K.Ma" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">Peran / Jabatan Cabang *</label>
+            <input name="peran" required value="Pelatih" placeholder="Pelatih / Asisten Pelatih / Guru" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-600">Tingkatan Sabuk *</label>
+            <select name="tingkatSabuk" id="pubPelatihSabukSelect" class="w-full mt-1 px-3 py-2 border rounded-xl bg-white"></select>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">Spesialisasi Materi *</label>
+            <select name="spesialisasi" id="pubPelatihSpecSelect" class="w-full mt-1 px-3 py-2 border rounded-xl bg-white"></select>
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-bold text-slate-600">Nomor Kontak WhatsApp *</label>
+            <input name="noHp" required placeholder="0812xxxxxxxx" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-600">Email Resmi (Opsional)</label>
+            <input type="email" name="email" placeholder="nama@email.com" class="w-full mt-1 px-3 py-2 border rounded-xl" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-600">Biografi &amp; Pengalaman Melatih</label>
+          <textarea name="bio" rows="3" placeholder="Tuliskan pengalaman melatih, lisensi, atau prestasi..." class="w-full mt-1 px-3 py-2 border rounded-xl"></textarea>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-slate-600">Upload Pasfoto Pelatih (Opsional)</label>
+          <input type="file" id="pubPelatihFotoInput" accept="image/*" class="w-full mt-1 text-xs border p-2 rounded-xl bg-slate-50" />
+        </div>
+
+        <button type="submit" id="btnPubPelatihSubmit" class="w-full py-3 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold shadow-lg transition">
+          Kirim Data Pelatih / Guru
+        </button>
+
+        <div id="pubPelatihSuccessBox" class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-center space-y-1">
+          <div class="font-extrabold text-sm">Data Pelatih Berhasil Terkirim!</div>
+          <p class="text-xs" id="pubPelatihSuccessMsg"></p>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== LOGIN SCREEN ==================== -->
   <div id="loginScreen" class="fixed inset-0 z-50 ts-gradient flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 border-t-4 border-amber-400">
@@ -351,14 +424,23 @@ let state = {
 // INISIALISASI
 // =========================================================================
 window.addEventListener("DOMContentLoaded", () => {
-  ["loginLogoTs", "sideLogoTs", "topLogoTs", "pubLogoTs"].forEach(id => {
+  ["loginLogoTs", "sideLogoTs", "topLogoTs", "pubLogoTs", "pubPelatihLogoTs"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.src = LOGO_TS;
   });
-  ["loginLogoIpsi", "pubLogoIpsi"].forEach(id => {
+  ["loginLogoIpsi", "pubLogoIpsi", "pubPelatihLogoIpsi"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.src = LOGO_IPSI;
   });
+
+  const pubPelSabuk = document.getElementById("pubPelatihSabukSelect");
+  if (pubPelSabuk) {
+    pubPelSabuk.innerHTML = PELATIH_BELT_OPTIONS.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+  }
+  const pubPelSpec = document.getElementById("pubPelatihSpecSelect");
+  if (pubPelSpec) {
+    pubPelSpec.innerHTML = PELATIH_SPESIALISASI_OPTIONS.map(sp => `<option value="${escapeHtml(sp)}">${escapeHtml(sp)}</option>`).join("");
+  }
 
   const pubSabuk = document.getElementById("pubSabukSelect");
   if (pubSabuk) {
@@ -367,11 +449,16 @@ window.addEventListener("DOMContentLoaded", () => {
 
   lucide.createIcons();
 
-  // Cek apakah dibuka lewat Link Form Wali Murid (?daftar=1)
+  // Cek apakah dibuka lewat Link Form Wali Murid (?daftar=1) atau Link Form Pelatih (?daftar_pelatih=1)
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get("daftar") === "1") {
     document.getElementById("loginScreen").classList.add("hidden");
     document.getElementById("publicFormScreen").classList.remove("hidden");
+    return;
+  }
+  if (urlParams.get("daftar_pelatih") === "1") {
+    document.getElementById("loginScreen").classList.add("hidden");
+    document.getElementById("publicPelatihScreen").classList.remove("hidden");
     return;
   }
 
@@ -582,6 +669,55 @@ async function submitPublicRegister(ev) {
   } finally {
     btn.disabled = false;
     btn.textContent = "Kirim Pendaftaran Siswa";
+  }
+}
+
+function copyPublicPelatihLink() {
+  const baseUrl = window.location.origin + window.location.pathname;
+  const link = baseUrl + "?daftar_pelatih=1";
+  navigator.clipboard.writeText(link).then(() => {
+    showToast("Link Form Pelatih & Guru berhasil disalin!", "success");
+  }).catch(() => {
+    prompt("Salin Link Form Pendaftaran Pelatih & Guru:", link);
+  });
+}
+
+async function submitPublicPelatihRegister(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById("btnPubPelatihSubmit");
+  const fd = new FormData(ev.target);
+  const item = Object.fromEntries(fd.entries());
+  item.namaLengkap = (item.namaLengkap || "").trim();
+  item.peran = (item.peran || "Pelatih").trim();
+  item.status = "aktif";
+
+  btn.disabled = true;
+  btn.textContent = "Mengirim Data Pelatih...";
+
+  try {
+    const fi = document.getElementById("pubPelatihFotoInput");
+    if (fi && fi.files[0]) {
+      item.fotoUrl = await compressImageFile(fi.files[0], 300, 0.72);
+    }
+    const targetApi = DEFAULT_API_URL || localStorage.getItem("ts_api_url");
+    const res = await fetch(targetApi, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "publicRegisterPelatih", item })
+    });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || "Gagal menyimpan data pelatih");
+
+    document.getElementById("pubPelatihSuccessMsg").textContent =
+      `Pelatih ${json.item.namaLengkap} berhasil terdaftar dengan NIP ${json.item.nip}. Data sudah masuk ke database Cabang Sei Beduk.`;
+    document.getElementById("pubPelatihSuccessBox").classList.remove("hidden");
+    ev.target.reset();
+    showToast("Data pelatih berhasil dikirim!", "success");
+  } catch (err) {
+    showToast("Gagal mengirim: " + err.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Kirim Data Pelatih / Guru";
   }
 }
 
@@ -2154,6 +2290,9 @@ function renderPelatih() {
         placeholder="Cari nama, NIP, sabuk, atau spesialisasi pelatih..."
         class="w-full sm:flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-red-600 focus:outline-none" />
       <div class="flex flex-wrap items-center gap-2 text-xs font-bold shrink-0">
+        <button onclick="copyPublicPelatihLink()" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 flex items-center gap-1.5" title="Salin Link Form Isi Data Pelatih/Guru">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Link Form Pelatih
+        </button>
         <button onclick="exportDataPelatihPDF()" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 flex items-center gap-1.5">
           <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak PDF Pelatih
         </button>
@@ -2760,6 +2899,7 @@ async function submitEventForm(ev) {
 
 function renderPengaturan() {
   const pubLink = window.location.origin + window.location.pathname + "?daftar=1";
+  const pubPelatihLink = window.location.origin + window.location.pathname + "?daftar_pelatih=1";
   return `
     <div class="grid lg:grid-cols-2 gap-6">
       <div class="bg-white rounded-2xl p-5 border shadow-sm space-y-4">
@@ -2783,7 +2923,12 @@ function renderPengaturan() {
         <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 space-y-2">
           <div class="text-xs font-bold text-blue-900">Link Form Pendaftaran Wali Murid (Publik):</div>
           <div class="text-[11px] font-mono text-blue-700 break-all">${escapeHtml(pubLink)}</div>
-          <button onclick="copyPublicFormLink()" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold">Salin Link Form</button>
+          <button onclick="copyPublicFormLink()" class="px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold">Salin Link Form Wali</button>
+        </div>
+        <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-2">
+          <div class="text-xs font-bold text-indigo-900">Link Form Pengisian Data Pelatih &amp; Guru (Publik):</div>
+          <div class="text-[11px] font-mono text-indigo-700 break-all">${escapeHtml(pubPelatihLink)}</div>
+          <button onclick="copyPublicPelatihLink()" class="px-3 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold">Salin Link Form Pelatih</button>
         </div>
         <button onclick="exportBackupJson()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow">Download Backup JSON</button>
       </div>
